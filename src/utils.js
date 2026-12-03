@@ -9,8 +9,8 @@ export function escapeHTML(str) {
 /**
  * Textlabel für eine Schicht anhand ihrer tatsächlichen Uhrzeit (nicht des
  * ggf. ungenauen "type"-Felds aus dem Plan-Export).
- * - "Frühdienst" nur wenn Start ≤ 07:00
- * - "Spätdienst" nur wenn Ende ≥ 17:00
+ * - "Frühdienst" nur bei Start 07:00 oder 07:15
+ * - "Spätdienst" nur wenn Ende ≥ 17:00 (freitags ≥ 16:30)
  * - Alles dazwischen: kein Label (leerer String) — nur die Uhrzeit anzeigen
  * @param {{ type?:string, startTime?:string|null, endTime?:string|null }} shift
  * @returns {string}
@@ -20,11 +20,21 @@ export function shiftTypeLabel(shift, isFriday = false) {
   if (shift.type === "urlaub") return "Urlaub";
   if (shift.type === "krank")  return "Krank";
   if (shift.type === "frei")   return "Frei";
-  if (shift.type === "teil")   return "Teildienst";
-  if (shift.startTime && (shift.startTime === "07:00" || shift.startTime === "07:30")) return "Frühdienst";
+  if (shift.startTime && (shift.startTime === "07:00" || shift.startTime === "07:15")) return "Frühdienst";
   const spaetThreshold = isFriday ? "16:30" : "17:00";
   if (shift.endTime && shift.endTime >= spaetThreshold) return "Spätdienst";
   return "";
+}
+
+/**
+ * Farbklasse eines Dienstes — nach denselben Regeln wie shiftTypeLabel().
+ * @returns {"urlaub"|"krank"|"frei"|"frueh"|"spaet"|"dienst"}
+ */
+export function shiftKind(shift, isFriday = false) {
+  if (!shift) return "frei";
+  if (["urlaub", "krank", "frei"].includes(shift.type)) return shift.type;
+  const label = shiftTypeLabel(shift, isFriday);
+  return label === "Frühdienst" ? "frueh" : label === "Spätdienst" ? "spaet" : "dienst";
 }
 
 /**

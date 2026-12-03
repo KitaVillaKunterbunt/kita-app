@@ -53,11 +53,7 @@ function _nearestAvailableMonth(available, now) {
 import { escapeHTML } from "./utils.js";
 import {
   detectNewContent,
-  maybeAskPermission,
   showNativeNotification,
-  isNotificationsEnabled,
-  requestNotificationPermission,
-  saveNotifPref,
   getLastVisit,
   setLastVisit,
   getLastPlanExported,
@@ -1016,26 +1012,6 @@ function showSettings(user) {
             <button class="theme-btn${activeTheme === "dark"  ? " active" : ""}" data-theme-val="dark">Dunkel</button>
           </div>
         </div>
-        <div class="settings-row">
-          <span class="settings-row__label">Benachrichtigungen</span>
-          <label class="notif-toggle" aria-label="Benachrichtigungen ein/aus">
-            <input type="checkbox" class="notif-toggle__input" id="notif-toggle-input"
-              ${isNotificationsEnabled() ? "checked" : ""}>
-            <span class="notif-toggle__track"></span>
-          </label>
-        </div>
-        <div class="settings-row">
-          <span class="settings-row__label">Sprache</span>
-          <span class="settings-row__value">Deutsch</span>
-        </div>
-        <div class="settings-row">
-          <span class="settings-row__label">Version</span>
-          <span class="settings-row__value" id="settings-version">…</span>
-        </div>
-        <div class="settings-row">
-          <span class="settings-row__label">Letztes Deploy</span>
-          <span class="settings-row__value" id="settings-deploy">…</span>
-        </div>
       </div>
 
       <button class="btn btn--danger btn--sm settings-logout" id="settings-logout">
@@ -1044,32 +1020,6 @@ function showSettings(user) {
     </div>`;
 
   document.body.appendChild(overlay);
-
-  // Version + Deploy-Datum asynchron laden
-  (async () => {
-    try {
-      const versionEl = overlay.querySelector("#settings-version");
-      if (versionEl) versionEl.textContent = "1.0.0";
-      const [swResp] = await Promise.all([
-        fetch("sw.js", { method: "HEAD", cache: "no-cache" }),
-      ]);
-      const deployEl = overlay.querySelector("#settings-deploy");
-      if (deployEl) {
-        const raw = swResp.ok ? swResp.headers.get("Last-Modified") : null;
-        if (raw) {
-          const d = new Date(raw);
-          deployEl.textContent = d.toLocaleDateString("de-DE", {
-            day: "2-digit", month: "2-digit", year: "numeric",
-            hour: "2-digit", minute: "2-digit",
-          });
-        } else {
-          deployEl.textContent = "–";
-        }
-      }
-    } catch {
-      // Nicht kritisch
-    }
-  })();
 
   overlay.querySelector("#settings-close").addEventListener("click", () => overlay.remove());
   overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
@@ -1083,31 +1033,6 @@ function showSettings(user) {
     overlay.querySelectorAll(".theme-btn").forEach((b) =>
       b.classList.toggle("active", b.dataset.themeVal === t)
     );
-  });
-
-  // Benachrichtigungs-Toggle
-  overlay.querySelector("#notif-toggle-input").addEventListener("change", async (e) => {
-    const wantEnabled = e.target.checked;
-    if (wantEnabled) {
-      if (typeof Notification === "undefined") {
-        e.target.checked = false;
-        showToast("Dein Browser unterstützt keine Benachrichtigungen.", "");
-        return;
-      }
-      if (Notification.permission === "denied") {
-        e.target.checked = false;
-        showToast("Bitte Benachrichtigungen in den Browser-Einstellungen erlauben.", "");
-        return;
-      }
-      const perm = await requestNotificationPermission();
-      const granted = perm === "granted";
-      e.target.checked = granted;
-      saveNotifPref(granted);
-      showToast(granted ? "Benachrichtigungen aktiviert." : "Benachrichtigungen nicht erlaubt.", granted ? "success" : "");
-    } else {
-      saveNotifPref(false);
-      showToast("Benachrichtigungen deaktiviert.", "");
-    }
   });
 
   overlay.querySelector("#settings-logout").addEventListener("click", () => {
@@ -1382,7 +1307,7 @@ async function initApp() {
     // Dashboard-Tab nur für Leitung sichtbar
     if (isLeadership(user)) {
       const navDashboard = document.getElementById("nav-dashboard");
-      if (navDashboard) navDashboard.hidden = false;
+      if (navDashboard) navDashboard.hidden = true; // Zugang über die Kachel auf der Startseite
     }
 
     // ✕-Button des iOS-Hinweises immer verdrahten (unabhängig von iOS-Erkennung)
@@ -1429,9 +1354,6 @@ async function initApp() {
     } catch {
       // Benachrichtigungs-Prüfung ist nicht kritisch
     }
-
-    // Beim allerersten Start nach Login: Erlaubnis-Dialog zeigen (verzögert)
-    setTimeout(() => maybeAskPermission(), 3500);
 
     // Auto-Refresh: alle 5 Minuten Plan neu laden und bei Änderung Mitteilungen aktualisieren
     setInterval(async () => {

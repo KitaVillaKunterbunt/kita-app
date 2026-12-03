@@ -56,6 +56,27 @@ function nextShiftSub(shifts) {
 
 const WEEKDAY_SHORT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
+function todayCardHTML(shifts) {
+  const now = new Date();
+  const shift = shifts.find((s) => s.date === dateToISO(now)) ?? null;
+  let main = "Frei";
+  let sub = "";
+  if (shift && shift.type === "urlaub") main = "Urlaub";
+  else if (shift && shift.type === "krank") main = "Krank";
+  else if (shift && shift.type !== "frei" && shift.startTime) {
+    main = `${shift.startTime} – ${shift.endTime ?? ""}`;
+    sub = shiftTypeLabel(shift, now.getDay() === 5);
+  }
+  const next = nextShiftSub(shifts);
+  return `
+    <div class="home-today-card">
+      <p class="home-today-card__title">Heute</p>
+      <p class="home-today-card__time">${escapeHTML(main)}</p>
+      ${sub ? `<p class="home-today-card__sub">${escapeHTML(sub)}</p>` : ""}
+      ${next ? `<p class="home-today-card__next">Nächster Dienst: ${escapeHTML(next)}</p>` : ""}
+    </div>`;
+}
+
 function weekCardHTML(shifts) {
   const today = dateToISO(new Date());
   const now = new Date();
@@ -120,25 +141,10 @@ function _render() {
   const unreadCount  = (_notifications ?? []).filter(
     (n) => !n.confirmedBy.includes(_user.id)
   ).length;
-  const pendingCount = (_requests ?? []).filter(
-    (r) => r.status === "ausstehend"
-  ).length;
   const isLeader = isLeadership(_user);
 
-  // Kachel-Definitionen
+  // Kachel-Definitionen — nur, was nicht schon in der unteren Leiste liegt
   const tiles = [
-    {
-      id:     "plan",
-      label:  "Mein Monat",
-      screen: "plan",
-      color:  "plan",
-      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-              <line x1="16" y1="2" x2="16" y2="6"/>
-              <line x1="8" y1="2" x2="8" y2="6"/>
-              <line x1="3" y1="10" x2="21" y2="10"/>
-            </svg>`,
-    },
     {
       id:     "antrag",
       label:  "Antrag stellen",
@@ -152,30 +158,11 @@ function _render() {
             </svg>`,
     },
     {
-      id:     "antraege",
-      label:  "Meine Anträge",
-      screen: "antraege",
-      color:  "list",
-      badge:  pendingCount > 0 ? pendingCount : null,
-      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="8" y1="6" x2="21" y2="6"/>
-              <line x1="8" y1="12" x2="21" y2="12"/>
-              <line x1="8" y1="18" x2="21" y2="18"/>
-              <line x1="3" y1="6" x2="3.01" y2="6"/>
-              <line x1="3" y1="12" x2="3.01" y2="12"/>
-              <line x1="3" y1="18" x2="3.01" y2="18"/>
-            </svg>`,
-    },
-    {
-      id:     "infos",
-      label:  "Mitteilungen",
-      screen: "infos",
-      color:  "notif",
-      badge:  unreadCount > 0 ? unreadCount : null,
-      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 01-3.46 0"/>
-            </svg>`,
+      id:     "brett",
+      label:  "Schwarzes Brett",
+      screen: "brett",
+      color:  "brett",
+      svg: `<span style="font-size:22px;line-height:1" aria-hidden="true">📋</span>`,
     },
     ...(isLeader ? [{
       id:     "dashboard",
@@ -189,13 +176,6 @@ function _render() {
               <rect x="14" y="14" width="7" height="7" rx="1"/>
             </svg>`,
     }] : []),
-    {
-      id:     "brett",
-      label:  "Schwarzes Brett",
-      screen: "brett",
-      color:  "brett",
-      svg: `<span style="font-size:22px;line-height:1" aria-hidden="true">📋</span>`,
-    },
   ];
 
   const tilesHTML = tiles
@@ -234,9 +214,9 @@ function _render() {
 
       <div class="home-body">
 
-        ${weekCardHTML(_shifts)}
+        ${todayCardHTML(_shifts)}
 
-        <p class="home-section-label">Schnellzugriff</p>
+        ${weekCardHTML(_shifts)}
 
         <div class="home-tile-grid" role="list">
           ${tilesHTML}

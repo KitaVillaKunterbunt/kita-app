@@ -3537,3 +3537,40 @@ button.card:active {
 .team-row { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(128,128,128,.25); }
 .team-row__time { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .team-empty { text-align:center; padding:24px 0; }
+
+/* Untere Leiste luftiger */
+:root { --nav-height: 76px; }
+.bottom-nav { padding-left: 4px; padding-right: 4px; }
+.nav-item { flex: 1; min-width: 0; min-height: 60px; gap: 6px; padding: var(--sp-xs) 0; }
+.nav-icon { width: 26px; height: 26px; }
+.nav-label { font-size: 0.8125rem; }
+.nav-item.active .nav-label { font-weight: 700; }
+.nav-item.active::before { top: 3px; width: 56px; height: 34px; }
+
+/* Team-Karten */
+.team-group { margin-bottom: 12px; }
+.team-group .team-row:last-child { border-bottom: 0; }
+.team-today { display: block; margin: 0 auto 12px; }
+
+/* ── Kalender: Uhrzeit statt Punkt ───────────────────────── */
+.calendar-day { aspect-ratio: auto; min-height: 58px; justify-content: flex-start; padding-top: 6px; gap: 3px; }
+.day-time { font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 2px; min-width: 38px; text-align: center; border-radius: 6px; color: var(--c-text-secondary); background: var(--c-border); display: inline-block; }
+.day-time--frueh  { background: var(--c-frueh);  color: #fff; }
+.day-time--spaet  { background: var(--c-spaet);  color: #fff; }
+.day-time--urlaub { background: var(--c-urlaub); color: #fff; }
+.day-time--krank  { background: var(--c-krank);  color: #fff; }
+
+/* ── Startseite ─────────────────────────────────────────── */
+.home-today-card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md); padding: var(--sp-md); margin-bottom: 12px; }
+.home-today-card__title { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--c-text-muted); }
+.home-today-card__time { font-size: 32px; font-weight: 800; color: var(--c-text); line-height: 1.25; }
+.home-today-card__sub { font-weight: 700; color: var(--c-primary); }
+.home-today-card__next { margin-top: 6px; font-size: var(--text-sm); color: var(--c-text-muted); }
+.home-tile-grid { grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+.home-tile { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 14px; min-height: 60px; aspect-ratio: auto; }
+.home-tile__label { font-size: var(--text-md); text-align: left; }
+
+/* ── Zahnrad in der App-Spalte, Einstellungen von unten ─── */
+.settings-btn { right: max(14px, calc(50% - 201px)); }
+.settings-overlay { align-items: flex-end; justify-content: center; padding: 0; }
+.settings-panel { width: 100%; max-width: 430px; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); max-height: 90dvh; overflow-y: auto; }

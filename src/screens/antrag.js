@@ -15,7 +15,7 @@ function shiftLabel(shift) {
   const date = new Date(shift.date + "T00:00:00").toLocaleDateString("de-DE", {
     weekday: "short", day: "numeric", month: "short",
   });
-  const typeMap = { frueh: "Frühdienst", spaet: "Spätdienst", teil: "Teildienst", frei: "Frei", urlaub: "Urlaub", krank: "Krank" };
+  const typeMap = { frueh: "Frühdienst", spaet: "Spätdienst", teil: "Dienst", frei: "Frei", urlaub: "Urlaub", krank: "Krank" };
   const type = typeMap[shift.type] ?? shift.type;
   const time = shift.startTime ? ` ${shift.startTime}–${shift.endTime}` : "";
   return `${date} · ${type}${time}`;

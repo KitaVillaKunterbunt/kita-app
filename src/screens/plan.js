@@ -1,7 +1,7 @@
 // src/screens/plan.js
 // Screen 2: Mein Plan — Monatskalender mit Schichten farblich markiert
 
-import { escapeHTML, shiftTypeLabel } from "../utils.js";
+import { escapeHTML, shiftTypeLabel, shiftKind } from "../utils.js";
 
 // Modul-Zustand für Monatsnavigation
 let _month = 8;   // August (1-basiert)
@@ -25,7 +25,6 @@ const WEEKDAY_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const TYPE_LABEL = {
   frueh:  "Frühdienst",
   spaet:  "Spätdienst",
-  teil:   "Teildienst",
   frei:   "Frei",
   urlaub: "Urlaub",
   krank:  "Krank",
@@ -135,9 +134,12 @@ function buildCalendarCells(year, month, shifts, notifMap, eventsMap, vacationMa
     const dow = new Date(year, month - 1, day).getDay(); // 0=So, 6=Sa
     const isWeekend = dow === 0 || dow === 6;
 
-    const shiftDot = (shift && shift.type !== "frei")
-      ? `<span class="day-dot day-dot--${shift.type}"></span>`
-      : "";
+    const kind = shiftKind(shift, dow === 5);
+    const timeText = kind === "frei" ? ""
+      : kind === "urlaub" ? "Urlaub"
+      : kind === "krank" ? "Krank"
+      : escapeHTML((shift.startTime ?? "").replace(/^0/, ""));
+    const timeChip = timeText ? `<span class="day-time day-time--${kind}">${timeText}</span>` : "";
 
     const notifsForDay = (notifMap ?? {})[dateStr] ?? [];
     const topNotif = notifsForDay.reduce(
@@ -166,7 +168,8 @@ function buildCalendarCells(year, month, shifts, notifMap, eventsMap, vacationMa
       <div class="${classes}"
            data-date="${dateStr}" ${shift ? `data-shift-id="${shift.id}"` : ""}>
         <span class="day-num">${day}</span>
-        ${(shiftDot || notifDot) ? `<div class="day-dots">${shiftDot}${notifDot}</div>` : ""}
+        ${timeChip}
+        ${notifDot ? `<div class="day-dots">${notifDot}</div>` : ""}
         ${eventEmoji ? `<span class="day-event" aria-hidden="true">${eventEmoji}</span>` : ""}
       </div>`);
   }
@@ -188,7 +191,7 @@ function renderDayDetail(container, date, shift, notifsForDate, eventsForDate, v
   let typeClass = "";
   if (shift && shift.type !== "frei") {
     const label = shiftTypeLabel(shift, d.getDay() === 5);
-    typeClass = `day-detail--${shift.type}`;
+    typeClass = `day-detail--${shiftKind(shift, d.getDay() === 5)}`;
     const dienstBadge = label === "Frühdienst"
       ? `<span class="shift-type-badge shift-type-badge--frueh">Frühdienst</span>`
       : label === "Spätdienst"
@@ -320,11 +323,10 @@ export function renderPlan(container, user, shifts, notifications, mitarbeiter, 
         ${Object.entries({
           frueh: "Frühdienst",
           spaet: "Spätdienst",
-          teil:  "Teildienst",
           urlaub:"Urlaub",
         }).map(([type, label]) => `
           <div style="display:flex;align-items:center;gap:6px;">
-            <span class="day-dot day-dot--${type}" style="width:10px;height:10px;flex-shrink:0"></span>
+            <span class="day-time day-time--${type}" style="width:16px;height:12px;min-width:0;flex-shrink:0"></span>
             <span style="font-size:var(--text-xs);color:var(--c-text-secondary)">${label}</span>
           </div>`).join("")}
         <div style="display:flex;align-items:center;gap:6px;">

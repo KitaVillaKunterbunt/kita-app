@@ -25,6 +25,7 @@ export function stepWorkday(date, dir) {
 export function visibleGroups(user, mitarbeiter, seesAll) {
   const all = [...new Set(mitarbeiter.map((m) => m.gruppe))].filter((g) => g && g !== LEITUNG && g !== SPRINGER);
   const own = seesAll || user.group === SPRINGER ? all : all.filter((g) => g === user.group);
+  own.sort((a, b) => (b === user.group) - (a === user.group)); // eigene Gruppe zuerst
   return mitarbeiter.some((m) => m.gruppe === SPRINGER) ? [...own, SPRINGER] : own;
 }
 
@@ -43,7 +44,7 @@ export function renderTeam(container, user, { mitarbeiter, shifts, seesAll }, da
   const label   = date.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 
   const groups = visibleGroups(user, mitarbeiter, seesAll).map((g) => `
-    <div class="team-group">
+    <div class="card team-group">
       <h2 class="team-group__title">${escapeHTML(g)}</h2>
       ${mitarbeiter.filter((m) => m.gruppe === g).map((m) => `
         <div class="team-row">
@@ -62,7 +63,11 @@ export function renderTeam(container, user, { mitarbeiter, shifts, seesAll }, da
       <strong>${escapeHTML(label)}</strong>
       <button class="btn btn--ghost btn--sm" data-step="1" aria-label="Nächster Tag">▶</button>
     </div>
+    ${dateStr === toDateStr(stepWorkday(new Date(), 0)) ? "" : `<button class="btn btn--ghost btn--sm team-today">Heute</button>`}
     ${body}`;
+
+  container.querySelector(".team-today")?.addEventListener("click", () =>
+    renderTeam(container, user, { mitarbeiter, shifts, seesAll }));
 
   container.querySelectorAll("[data-step]").forEach((btn) => {
     btn.addEventListener("click", () =>
