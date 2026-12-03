@@ -141,7 +141,7 @@ function showToast(message, type = "", duration = 3000) {
 
 async function updateNotifBadge(user) {
   try {
-    const notifs = await getNotifications(user.group, user.role);
+    const notifs = await getNotifications(user.group, user.role, user.id);
     const unread = notifs.filter(
       (n) => !n.confirmedBy.includes(user.id) && (n.priority ?? n.type) === "sehrwichtig"
     ).length;
@@ -208,7 +208,7 @@ async function navigate(screenName) {
         const [allShifts, requests, notifications] = await Promise.all([
           getAllUserShifts(user.id),
           getRequests(user.id),
-          getNotifications(user.group, user.role),
+          getNotifications(user.group, user.role, user.id),
         ]);
         renderHome(container, user, allShifts ?? [], requests, notifications);
         updateNotifBadge(user);
@@ -218,7 +218,7 @@ async function navigate(screenName) {
       case "plan": {
         const [shifts, notifications, mitarbeiter, vacations] = await Promise.all([
           getShifts(user.id, planMonth, planYear),
-          getNotifications(user.group, user.role),
+          getNotifications(user.group, user.role, user.id),
           getMitarbeiter(),
           getVacations(planMonth, planYear),
         ]);
@@ -264,10 +264,10 @@ async function navigate(screenName) {
       }
 
       case "infos": {
-        const notifications = await getNotifications(user.group, user.role);
+        const notifications = await getNotifications(user.group, user.role, user.id);
 
         const refreshInfos = async () => {
-          const fresh = await getNotifications(user.group, user.role);
+          const fresh = await getNotifications(user.group, user.role, user.id);
           renderInfos(container, fresh, user, confirmCb, swapCb, deleteCb, deleteAllCb);
           updateNotifBadge(user);
         };
@@ -309,14 +309,14 @@ async function navigate(screenName) {
         const [allRequests, mitarbeiter, notifications] = await Promise.all([
           getAllRequests(),
           getMitarbeiter(),
-          getNotifications(user.group, user.role),
+          getNotifications(user.group, user.role, user.id),
         ]);
 
         const refreshDashboard = async () => {
           const [fresh, freshMit, freshNotifs] = await Promise.all([
             getAllRequests(),
             getMitarbeiter(),
-            getNotifications(user.group, user.role),
+            getNotifications(user.group, user.role, user.id),
           ]);
           renderDashboard(container, user, fresh, freshMit, freshNotifs, onApprove, onReject);
         };
@@ -382,7 +382,7 @@ setOnMonthChange(async (month, year) => {
   const user = getUser();
   const [shifts, notifications, mitarbeiter, vacations] = await Promise.all([
     getShifts(user.id, month, year),
-    getNotifications(user.group, user.role),
+    getNotifications(user.group, user.role, user.id),
     getMitarbeiter(),
     getVacations(month, year),
   ]);
@@ -1327,7 +1327,7 @@ async function initApp() {
     try {
       const lastVisit     = getLastVisit();
       const lastPlanExp   = getLastPlanExported();
-      const notifications = await getNotifications(user.group, user.role);
+      const notifications = await getNotifications(user.group, user.role, user.id);
 
       const newItems = detectNewContent(
         user,
@@ -1371,7 +1371,7 @@ async function initApp() {
         }
 
         // Banner: neue Mitteilungen ankündigen
-        const notifications = await getNotifications(user.group, user.role);
+        const notifications = await getNotifications(user.group, user.role, user.id);
         const lastPlanExp   = getPlanExportTimestamp();
         const newItems = detectNewContent(user, lastPlanExp, planMonth, planYear, notifications, getLastVisit(), lastPlanExp);
         for (const item of newItems) {

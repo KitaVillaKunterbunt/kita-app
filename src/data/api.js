@@ -717,7 +717,7 @@ export async function rejectRequest(requestId, reviewNote = null) {
 // Notifications
 // ============================================================
 
-export async function getNotifications(userGroup, userRole) {
+export async function getNotifications(userGroup, userRole, userId) {
   // Leitung und Stellvertreterin sehen alle Mitteilungen unabhängig von Zielgruppe
   const seeAll = userRole === "Leitung" || userRole === "Stellvertreterin";
   const deletedIds = _getDeletedNotifIds();
@@ -726,6 +726,7 @@ export async function getNotifications(userGroup, userRole) {
       .filter((n) => !deletedIds.includes(n.id));
     return seeAll ? adapted : adapted.filter(
       (n) => n.targetGroups.includes("alle") || n.targetGroups.includes(userGroup)
+        || (userId && n.targetGroups.includes(userId))
     );
   }
   // Keine Mock-Mitteilungen — nur echte aus plan-export.json

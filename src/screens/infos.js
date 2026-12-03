@@ -9,7 +9,6 @@ const ARCHIVE_DAYS = 30;
 const FILTERS = {
   aktuell:     "Aktuell",
   gruppe:      "Meine Gruppe",
-  sehrwichtig: "Sehr wichtig",
   archiv:      "Archiv",
 };
 
@@ -111,7 +110,12 @@ function notifCardHTML(notif, userId, showDeleteBtn) {
   const priorityLabel = isSehrWichtig ? "Sehr wichtig" : isWichtig ? "Wichtig" : "Info";
   const priorityClass = isSehrWichtig ? "sehrwichtig" : isWichtig ? "wichtig" : "normal";
 
-  const targetLabel = notif.targetGroups.includes("alle")
+  // Persönliche Infos (z. B. Kommentar aus dem Dienstplan) tragen die Mitarbeiter-ID als Zielgruppe
+  const targetLabel = notif.targetGroups.includes(userId)
+    ? "Nur für dich"
+    : notif.targetGroups.some((g) => g.startsWith("user-"))
+    ? "Persönlich"
+    : notif.targetGroups.includes("alle")
     ? "Alle"
     : notif.targetGroups.join(", ");
 

@@ -813,7 +813,7 @@ export async function rejectRequest(requestId, reviewNote = null) {
 // Notifications
 // ============================================================
 
-export async function getNotifications(userGroup, userRole) {
+export async function getNotifications(userGroup, userRole, userId) {
   // Leitung und Stellvertreterin sehen alle Mitteilungen unabhängig von Zielgruppe
   const seeAll = userRole === "Leitung" || userRole === "Stellvertreterin";
   const deletedIds = _getDeletedNotifIds();
