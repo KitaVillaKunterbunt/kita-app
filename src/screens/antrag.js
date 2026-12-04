@@ -9,16 +9,32 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Shift als lesbaren String formatieren */
-function shiftLabel(shift) {
+/** Kurz genug für eine Zeile auf dem Handy: „Mo 21.12. · 07:30–16:00“ */
+export function shiftLabel(shift) {
   if (!shift) return "—";
-  const date = new Date(shift.date + "T00:00:00").toLocaleDateString("de-DE", {
-    weekday: "short", day: "numeric", month: "short",
-  });
-  const typeMap = { frueh: "Frühdienst", spaet: "Spätdienst", teil: "Dienst", frei: "Frei", urlaub: "Urlaub", krank: "Krank" };
-  const type = typeMap[shift.type] ?? shift.type;
-  const time = shift.startTime ? ` ${shift.startTime}–${shift.endTime}` : "";
-  return `${date} · ${type}${time}`;
+  const tag = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(shift.date + "T00:00:00").getDay()];
+  return `${tag} ${shift.date.slice(8, 10)}.${shift.date.slice(5, 7)}. · ${shift.startTime}–${shift.endTime}`;
+}
+
+/** Kalenderwoche nach ISO 8601 */
+function kalenderwoche(iso) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+}
+
+/** Tauschbar sind eigene Dienste ab heute, nach Woche gruppiert. */
+export function tauschbareWochen(shifts, heute = todayISO()) {
+  const wochen = new Map();
+  const dienste = (shifts ?? [])
+    .filter((s) => s.date >= heute && s.startTime && !["frei", "urlaub", "krank"].includes(s.type))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  for (const s of dienste) {
+    const name = `Woche ${kalenderwoche(s.date)}`;
+    if (!wochen.has(name)) wochen.set(name, []);
+    wochen.get(name).push(s);
+  }
+  return [...wochen];
 }
 
 // ============================================================
@@ -37,73 +53,33 @@ function buildUrlaub() {
     </div>`;
 }
 
-function buildDienstwunsch(shifts) {
-  const FALLBACK = [
-    { value: "07:00–14:00", label: "Frühdienst (07:00–14:00)" },
-    { value: "12:00–19:00", label: "Spätdienst (12:00–19:00)" },
-  ];
-
-  const seen = new Set();
-  const options = [];
-  for (const s of (shifts ?? [])) {
-    if (!s.startTime || !["frueh", "spaet"].includes(s.type)) continue;
-    // Frühdienst: Beginn muss 07:00 oder früher sein
-    if (s.type === "frueh" && s.startTime > "07:00") continue;
-    // Spätdienst: Ende muss 17:00 oder später sein
-    if (s.type === "spaet" && s.endTime && s.endTime < "17:00") continue;
-    const label = s.type === "frueh" ? "Frühdienst" : "Spätdienst";
-    const value = `${s.startTime}–${s.endTime ?? ""}`;
-    if (!seen.has(value)) {
-      seen.add(value);
-      options.push({ value, label: `${label} (${value})` });
-    }
-  }
-  const shiftOptions = options.length > 0 ? options : FALLBACK;
-
-  const optionsHTML = shiftOptions
-    .map((o) => `<option value="${escapeHTML(o.value)}">${escapeHTML(o.label)}</option>`)
-    .join("");
-
+function buildDienstwunsch() {
   return `
     <div class="form-group">
       <label class="form-label">Datum wählen</label>
       ${calendarPickerHTML("single")}
     </div>
     <div class="form-group">
-      <label class="form-label" for="field-wunsch">Gewünschte Schicht</label>
-      <select class="form-select" id="field-wunsch" name="wunsch">
-        <option value="">Bitte wählen …</option>
-        ${optionsHTML}
-        <option value="__custom__">Eigener Wunsch …</option>
-      </select>
-      <p class="form-error" id="err-wunsch">Bitte eine Schicht wählen oder eigenen Wunsch eingeben.</p>
-    </div>
-    <div class="form-group" id="custom-wunsch-group" hidden>
-      <label class="form-label" for="field-wunsch-custom">Eigener Wunsch</label>
-      <input class="form-input" type="text" id="field-wunsch-custom" name="wunschCustom"
-             placeholder="z. B. 08:00–15:00" maxlength="60">
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="field-note">Begründung (optional)</label>
-      <textarea class="form-textarea" id="field-note" name="note" placeholder="z. B. Arzttermin am Nachmittag" rows="2"></textarea>
+      <label class="form-label" for="field-wunsch">Dein Wunsch</label>
+      <textarea class="form-textarea" id="field-wunsch" name="wunsch" rows="3" maxlength="300"></textarea>
+      <p class="form-error" id="err-wunsch">Bitte deinen Wunsch eintragen.</p>
     </div>`;
 }
 
 function buildDiensttausch(shifts, colleagues) {
-  const tauschableShifts = shifts.filter(
-    (s) => s.type !== "frei" && s.type !== "urlaub" && s.type !== "krank" && s.startTime
-  );
+  const wochen = tauschbareWochen(shifts);
 
-  const shiftOptions = tauschableShifts.length > 0
-    ? tauschableShifts.map((s) =>
-        `<option value="${escapeHTML(s.id)}">${escapeHTML(shiftLabel(s))}</option>`
+  const shiftOptions = wochen.length > 0
+    ? wochen.map(([name, dienste]) =>
+        `<optgroup label="${name}">${dienste.map((d) =>
+          `<option value="${escapeHTML(d.id)}">${escapeHTML(shiftLabel(d))}</option>`).join("")}</optgroup>`
       ).join("")
     : `<option value="">Keine Dienste verfügbar</option>`;
 
   const colleagueOptions = colleagues.length > 0
     ? colleagues.map((c) =>
         `<option value="${escapeHTML(c.id)}" data-name="${escapeHTML(c.displayName)}">
-          ${escapeHTML(c.displayName)} (${escapeHTML(c.group)})
+          ${escapeHTML(c.displayName)}
         </option>`
       ).join("")
     : `<option value="">Keine Kolleginnen verfügbar</option>`;
@@ -166,14 +142,7 @@ function validate(form, activeType) {
   }
 
   if (activeType === "dienstwunsch") {
-    const wunsch = form.querySelector("#field-wunsch");
-    const customInput = form.querySelector("#field-wunsch-custom");
-    const isCustom = wunsch?.value === "__custom__";
-    if (!wunsch?.value || (isCustom && !customInput?.value?.trim())) {
-      showErr("err-wunsch");
-    } else {
-      clearErr("err-wunsch");
-    }
+    if (!form.querySelector("#field-wunsch")?.value.trim()) { showErr("err-wunsch"); } else { clearErr("err-wunsch"); }
   }
 
   if (activeType === "diensttausch") {
@@ -196,14 +165,8 @@ function collectData(form, userId, activeType, shifts, colleagues) {
   const note      = form.querySelector("#field-note")?.value?.trim() || null;
 
   if (activeType === "dienstwunsch") {
-    const wunschVal = form.querySelector("#field-wunsch")?.value ?? "";
-    const wunschCustom = form.querySelector("#field-wunsch-custom")?.value?.trim() ?? "";
-    const wunsch = wunschVal === "__custom__" ? wunschCustom : wunschVal;
-    return {
-      userId, type: "dienstwunsch",
-      dateFrom, dateTo: dateFrom,
-      note: wunsch ? `${wunsch}${note ? " — " + note : ""}` : note,
-    };
+    const wunsch = form.querySelector("#field-wunsch")?.value.trim() || null;
+    return { userId, type: "dienstwunsch", dateFrom, dateTo: dateFrom, note: wunsch };
   }
 
   if (activeType === "diensttausch") {
@@ -430,7 +393,7 @@ export function renderAntrag(container, user, context = {}, onSubmit) {
 
   function buildFields() {
     switch (activeType) {
-      case "dienstwunsch": return buildDienstwunsch(shifts);
+      case "dienstwunsch": return buildDienstwunsch();
       case "diensttausch": return buildDiensttausch(shifts, colleagues);
       default:             return buildUrlaub();
     }
@@ -479,14 +442,6 @@ export function renderAntrag(container, user, context = {}, onSubmit) {
     const _today = new Date();
     attachCalendarPicker(form, _today.getFullYear(), _today.getMonth() + 1);
 
-    // Custom-Wunsch Feld ein/ausblenden
-    const _wunschSel = form.querySelector("#field-wunsch");
-    const _customGrp = form.querySelector("#custom-wunsch-group");
-    if (_wunschSel && _customGrp) {
-      _wunschSel.addEventListener("change", () => {
-        _customGrp.hidden = _wunschSel.value !== "__custom__";
-      });
-    }
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!validate(form, activeType)) return;

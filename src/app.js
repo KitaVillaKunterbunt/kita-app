@@ -230,7 +230,7 @@ async function navigate(screenName) {
 
       case "antrag": {
         const [shifts, colleagues] = await Promise.all([
-          getShifts(user.id, planMonth, planYear),
+          getAllUserShifts(user.id), // alle Monate, nicht nur der angezeigte
           getColleagues(),
         ]);
         renderAntrag(container, user, { shifts, colleagues, planMonth, planYear }, async (requestData) => {
