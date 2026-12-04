@@ -17,6 +17,9 @@ import {
   rejectRequest,
   confirmNotification,
   respondToSwapRequest,
+  verbindePost,
+  holePost,
+  postAktiv,
   setPlanData,
   setPinsData,
   hasPlanData,
@@ -232,18 +235,23 @@ async function navigate(screenName) {
         ]);
         renderAntrag(container, user, { shifts, colleagues, planMonth, planYear }, async (requestData) => {
           await submitRequest(requestData);
+          if (!postAktiv()) {
+            showToast("Nur auf diesem Handy gespeichert — bitte der Leitung Bescheid geben.", "error", 6000);
+            return;
+          }
           const msg = requestData.type === "diensttausch"
             ? "Tauschanfrage gesendet — Kollegin wird benachrichtigt."
-            : "Antrag erfolgreich eingereicht!";
+            : "Antrag an die Leitung gesendet.";
           showToast(msg, "success");
         });
         break;
       }
 
       case "antraege": {
+        await holePost().catch(() => {});
         const requests = await getRequests(user.id);
         const withdrawCb = async (requestId) => {
-          const result = await withdrawRequest(requestId, user.id);
+          const result = await withdrawRequest(requestId, user.id).catch(() => ({ success: false }));
           if (result.success) {
             showToast("Antrag wurde zurückgezogen.", "success");
             const fresh = await getRequests(user.id);
@@ -263,6 +271,7 @@ async function navigate(screenName) {
       }
 
       case "infos": {
+        await holePost().catch(() => {});
         const notifications = await getNotifications(user.group, user.role, user.id);
 
         const refreshInfos = async () => {
@@ -279,7 +288,14 @@ async function navigate(screenName) {
         };
 
         const swapCb = async (notifId, accept) => {
-          await respondToSwapRequest(notifId, user.id, accept);
+          try {
+            await respondToSwapRequest(notifId, user.id, accept);
+          } catch {
+            showToast("Antwort konnte nicht gesendet werden. Bitte später noch einmal.", "error", 5000);
+            _currentScreen = null;
+            await navigate("infos");
+            return;
+          }
           showToast(accept ? "Du hast dem Tausch zugestimmt." : "Tauschanfrage abgelehnt.", accept ? "success" : "");
           await refreshInfos();
         };
@@ -1295,6 +1311,8 @@ async function initApp() {
 
     if (!user) throw new Error("Kein User nach Auth");
 
+    if (await verbindePost(user.id)) await holePost().catch(() => {});
+
     // Lade-Overlay ausblenden, Settings-Button einblenden
     loadingOverlay.classList.add("hidden");
     if (settingsBtn) {
@@ -1323,6 +1341,8 @@ async function initApp() {
     // Initiale Route
     const initial = getHashScreen();
     await navigate(initial);
+    // Rote Zahl auch dann setzen, wenn die App nicht auf der Startseite öffnet
+    await updateNotifBadge(user);
 
     // Auf neue Inhalte seit letztem Besuch prüfen (nach dem Rendern)
     try {
@@ -1358,7 +1378,8 @@ async function initApp() {
     // Auto-Refresh: alle 5 Minuten Plan neu laden und bei Änderung Mitteilungen aktualisieren
     const pruefeNeues = async () => {
       try {
-        const changed = await refreshPlanData();
+        const neuePost = await holePost().catch(() => false);
+        const changed = (await refreshPlanData()) || neuePost;
 
         // Badge neu laden – auch ohne neuen Plan, weil am Freitag neue Infos fällig werden
         await updateNotifBadge(user);

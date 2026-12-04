@@ -1,5 +1,6 @@
 import { isEncrypted, openStored } from "../crypto.js";
 import { istSchonFaellig } from "../gelesen.js";
+import { ZUGANG_DATEI, zugangOeffnen, abholen, senden, loeschen, antraegeAus } from "../post.js";
 // src/data/api.js
 // API-Adapter — 3 Datenquellen (Priorität):
 //   1. plan-export.json  (wenn von Leitung exportiert)
@@ -161,6 +162,74 @@ function _lsGetRequests() {
 function _lsSaveRequests(all) {
   if (typeof localStorage === "undefined") return;
   localStorage.setItem(LS_REQUESTS_KEY, JSON.stringify(all));
+}
+
+// ── Postfach: Anträge verschlüsselt an die Leitung ──────────────
+let _zugang = null;
+let _post = [];
+
+/** Nach dem Anmelden: gibt es für diese Person einen Postfach-Zugang? */
+export async function verbindePost(userId) {
+  _zugang = null;
+  _post = [];
+  try {
+    const res = await fetch(ZUGANG_DATEI, { cache: "no-cache" });
+    if (!res.ok) return false;
+    _zugang = await zugangOeffnen(await res.json(), userId, localStorage.getItem("kita-key"));
+  } catch { /* ohne Postfach weiterarbeiten */ }
+  return _zugang !== null;
+}
+
+export function postAktiv() { return _zugang !== null; }
+
+/** Lädt neue Nachrichten. true = es hat sich etwas geändert. */
+export async function holePost() {
+  if (!_zugang) return false;
+  const key = `kita-post-${_zugang.ich}`;
+  let merken = {};
+  try { merken = JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { /* neu laden */ }
+  const neu = await abholen(_zugang, merken);
+  try { localStorage.setItem(key, JSON.stringify(merken)); } catch { /* Speicher voll */ }
+  const geaendert = JSON.stringify(neu) !== JSON.stringify(_post);
+  _post = neu;
+  return geaendert;
+}
+
+const _tagKurz = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+const _name = (id) => (_planData?.mitarbeiter ?? []).find((m) => m.id === id)?.name ?? "einer Kollegin";
+const _artName = { urlaub: "Urlaubsantrag", dienstwunsch: "Dienstwunsch", diensttausch: "Diensttausch" };
+
+/** Mitteilungen, die aus dem Postfach entstehen: Tauschanfragen und Antworten. */
+function _postMitteilungen(userId) {
+  if (!_zugang || _zugang.ich !== userId) return [];
+  const out = [];
+  const mitteilung = (id, createdAt, title, body, extra = {}) => ({
+    id, createdAt, title, body, authorId: "user-leitung-001", targetGroups: [userId],
+    priority: "normal", type: "info", datum: null, confirmedBy: [], ...extra,
+  });
+  for (const a of antraegeAus(_post)) {
+    const wann = a.dateFrom === a.dateTo ? _tagKurz(a.dateFrom) : `${_tagKurz(a.dateFrom)} – ${_tagKurz(a.dateTo)}`;
+    const entschieden = a.status === "genehmigt" || (a.status === "abgelehnt" && a.reviewedAt);
+    if (a.type === "diensttausch" && a.colleagueId === userId && a.colleagueStatus === "ausstehend" && !a.reviewedAt) {
+      const meiner = (_planData?.wochen ?? []).find((w) => w.mitarbeiterId === userId && w.datum === a.dateFrom);
+      out.push(mitteilung(`t-${a.id}`, a.createdAt, `Tauschanfrage von ${_name(a.userId)}`, a.note ?? "", {
+        type: "tausch",
+        swapData: {
+          offerShift: a.myShift,
+          wantShift: { date: a.dateFrom, startTime: meiner?.vonUhr ?? null, endTime: meiner?.bisUhr ?? null },
+        },
+      }));
+    }
+    if (entschieden && (a.userId === userId || a.colleagueId === userId)) {
+      const was = a.userId === userId ? `Dein ${_artName[a.type] ?? "Antrag"}` : `Der Diensttausch mit ${_name(a.userId)}`;
+      const text = `${was} (${wann}) wurde ${a.status}.${a.reviewNote ? ` ${a.reviewNote}` : ""}`;
+      out.push(mitteilung(`e-${a.id}-${a.status}`, a.reviewedAt, `${was} wurde ${a.status}`, text));
+    } else if (a.userId === userId && a.colleagueStatus === "abgelehnt") {
+      const text = `${_name(a.colleagueId)} möchte am ${wann} nicht tauschen.`;
+      out.push(mitteilung(`z-${a.id}`, a.createdAt, "Tausch abgelehnt", text));
+    }
+  }
+  return out;
 }
 
 /** Gibt true zurück wenn ein exportierter Plan verfügbar ist */
@@ -557,6 +626,7 @@ export function mergePlanAntraegeIntoRequests(storedRequests, planAntraege, user
 }
 
 export async function getRequests(userId) {
+  if (_zugang) return antraegeAus(_post).filter((x) => x.userId === userId);
   if (_planData) {
     const stored = _lsGetRequests().filter((r) => r.userId === userId);
     return mergePlanAntraegeIntoRequests(stored, _planData.antraege ?? [], userId);
@@ -581,6 +651,12 @@ export async function submitRequest(request) {
     reviewNote: null,
     colleagueStatus: request.type === "diensttausch" ? "ausstehend" : null,
   };
+  if (_zugang) {
+    const { status: _s, reviewedAt: _r, reviewNote: _n, colleagueStatus: _c, ...inhalt } = entry;
+    await senden(_zugang, "a", entry.id, inhalt, request.colleagueId ? ["leitung", request.colleagueId] : ["leitung"]);
+    await holePost().catch(() => {});
+    return { success: true, gesendet: true };
+  }
   if (_planData) {
     const all = _lsGetRequests();
     all.unshift(entry);
@@ -599,6 +675,14 @@ export async function submitRequest(request) {
  */
 export async function withdrawRequest(requestId, userId) {
   const withdrawable = ["ausstehend", "ausstehend-kollegin"];
+  if (_zugang) {
+    await holePost();
+    const offen = antraegeAus(_post).find((x) => x.id === requestId && x.userId === userId && withdrawable.includes(x.status));
+    if (!offen) return { success: false };
+    await loeschen(_zugang, "a", requestId);
+    await holePost().catch(() => {});
+    return { success: true };
+  }
   if (_planData) {
     const all = _lsGetRequests();
     const idx = all.findIndex(
@@ -620,6 +704,14 @@ export async function withdrawRequest(requestId, userId) {
 
 /** Antwortet auf Tauschanfrage */
 export async function respondToSwapRequest(notificationId, userId, accept) {
+  if (_zugang) {
+    const id = notificationId.replace(/^t-/, "");
+    const antrag = antraegeAus(_post).find((x) => x.id === id && x.colleagueId === userId);
+    if (!antrag) throw new Error("Anfrage nicht mehr vorhanden");
+    await senden(_zugang, "z", id, { zugestimmt: accept }, ["leitung", antrag.userId]);
+    await holePost().catch(() => {});
+    return { success: true, accepted: accept };
+  }
   if (USE_MOCK) {
     const notif = mock.MOCK_NOTIFICATIONS.find((n) => n.id === notificationId);
     if (notif) {
@@ -722,16 +814,18 @@ export async function getNotifications(userGroup, userRole, userId) {
   // Leitung und Stellvertreterin sehen alle Mitteilungen unabhängig von Zielgruppe
   const seeAll = userRole === "Leitung" || userRole === "Stellvertreterin";
   const deletedIds = _getDeletedNotifIds();
+  const ausPost = _postMitteilungen(userId).filter((n) => !deletedIds.includes(n.id));
   if (_planData) {
     const adapted = adaptNotifications(_planData.infos)
       .filter((n) => !deletedIds.includes(n.id) && istSchonFaellig(n));
-    return seeAll ? adapted : adapted.filter(
+    const sichtbar = seeAll ? adapted : adapted.filter(
       (n) => n.targetGroups.includes("alle") || n.targetGroups.includes(userGroup)
         || (userId && n.targetGroups.includes(userId))
     );
+    return [...ausPost, ...sichtbar];
   }
   // Keine Mock-Mitteilungen — nur echte aus plan-export.json
-  return [];
+  return ausPost;
   // Phase 8: return await graphApi.getNotifications(userGroup);
 }
 
