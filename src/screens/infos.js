@@ -2,7 +2,7 @@
 // Screen 5: Infos — Prioritäten (normal/wichtig/sehrwichtig), Archiv, Tauschanfragen
 
 import { escapeHTML } from "../utils.js";
-import { isArchived, ungelesen } from "../gelesen.js";
+import { isArchived, ungelesen, istEntfernt, entferne, holeZurueck, darfWeg } from "../gelesen.js";
 
 // Schwellwert in Tagen ab dem eine Info ins Archiv wandert
 const FILTERS = {
@@ -178,6 +178,7 @@ function applyFilter(notifications, filter, user) {
  */
 export function renderInfos(container, notifications, user, onConfirm, onSwapRespond, onDelete, onDeleteAll) {
   let activeFilter = "aktuell";
+  let zuletztWeg = null; // für „Rückgängig“
   // Beim Öffnen merken, was neu ist (danach wird alles als gelesen gespeichert)
   const neu = new Set(ungelesen(notifications, user).map((n) => n.id));
   const isLeitung = isLeitungUser(user);
@@ -194,7 +195,8 @@ export function renderInfos(container, notifications, user, onConfirm, onSwapRes
   }
 
   function render() {
-    const filtered = applyFilter(notifications, activeFilter, user);
+    const filtered = applyFilter(notifications, activeFilter, user)
+      .filter((n) => !(darfWeg(n, user.id) && istEntfernt(n, user.id)));
     const urgentCount = unconfirmedSehrWichtig();
     const isArchivTab = activeFilter === "archiv";
 
@@ -241,12 +243,51 @@ export function renderInfos(container, notifications, user, onConfirm, onSwapRes
         ${filterTabsHTML}
       </div>
       ${archivLeerenBtn}
+      ${zuletztWeg ? `<div class="wisch-zurueck" role="status">Mitteilung entfernt
+        <button class="btn btn--ghost btn--sm" id="wisch-zurueck">Rückgängig</button></div>` : ""}
+      ${filtered.some((n) => n.type !== "tausch" && darfWeg(n, user.id))
+        ? `<p class="text-small wisch-hinweis">Nach links wischen entfernt eine Mitteilung.</p>` : ""}
       <div id="notif-list">${listHTML}</div>`;
 
     attachListeners();
   }
 
+  /** Karte nach links wischen: ausblenden */
+  function wischen(list) {
+    list.querySelectorAll(".notif-card").forEach((card) => {
+      const notif = notifications.find((n) => n.id === card.dataset.notifId);
+      if (!notif || notif.type === "tausch" || !darfWeg(notif, user.id)) return;
+      card.classList.add("notif-card--wischbar");
+      let start = null;
+      let weit = 0;
+      const zurueck = () => { start = null; card.style.transform = ""; card.style.opacity = ""; };
+      card.addEventListener("pointerdown", (e) => { start = { x: e.clientX, y: e.clientY }; weit = 0; delete card.dataset.gewischt; });
+      card.addEventListener("pointermove", (e) => {
+        if (!start) return;
+        const dx = e.clientX - start.x;
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;
+        card.dataset.gewischt = "1";
+        weit = Math.min(0, dx);
+        card.style.transform = `translateX(${weit}px)`;
+        card.style.opacity = String(Math.max(0.3, 1 + weit / 300));
+      });
+      card.addEventListener("pointerup", () => {
+        if (!start) return;
+        if (weit > -90) { zurueck(); return; }
+        entferne(notif, user.id);
+        zuletztWeg = notif;
+        render();
+      });
+      card.addEventListener("pointercancel", zurueck);
+    });
+  }
+
   function attachListeners() {
+    container.querySelector("#wisch-zurueck")?.addEventListener("click", () => {
+      holeZurueck(zuletztWeg, user.id);
+      zuletztWeg = null;
+      render();
+    });
     container.querySelectorAll(".filter-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         activeFilter = tab.dataset.filter;
@@ -265,6 +306,7 @@ export function renderInfos(container, notifications, user, onConfirm, onSwapRes
     });
 
     const list = container.querySelector("#notif-list");
+    wischen(list);
 
     list.addEventListener("click", async (e) => {
       // Bestätigen-Button (sehr wichtig)
@@ -309,7 +351,7 @@ export function renderInfos(container, notifications, user, onConfirm, onSwapRes
 
       // "Mehr lesen" / Karte expandieren
       const card = e.target.closest(".notif-card");
-      if (!card) return;
+      if (!card || card.dataset.gewischt) return;
       const body = card.querySelector(".notif-body");
       const mehr = card.querySelector(".notif-mehr");
       if (body) {

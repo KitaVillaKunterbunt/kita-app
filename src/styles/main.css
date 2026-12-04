@@ -1341,6 +1341,21 @@ button.card:active {
   -webkit-tap-highlight-color: transparent;
 }
 
+.notif-card--wischbar {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wisch-hinweis { color: var(--c-text-secondary, #6b7280); margin: 0 0 8px; }
+.wisch-zurueck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
 .notif-card:active {
   box-shadow: var(--shadow-xs);
   opacity: 0.9;

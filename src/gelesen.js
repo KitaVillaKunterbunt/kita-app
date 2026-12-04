@@ -35,10 +35,37 @@ function gelesene(userId) {
   catch { return []; }
 }
 
+// Weggewischte Mitteilungen: nur auf diesem Handy ausgeblendet, bei anderen bleiben sie
+const wegKey = (userId) => `kita-weg-${userId}`;
+
+function entfernte(userId) {
+  if (typeof localStorage === "undefined") return [];
+  try { return JSON.parse(localStorage.getItem(wegKey(userId)) ?? "[]"); }
+  catch { return []; }
+}
+
+export const istEntfernt = (notif, userId) => entfernte(userId).includes(signatur(notif));
+
+export function entferne(notif, userId) {
+  const liste = entfernte(userId).filter((x) => x !== signatur(notif)).concat(signatur(notif));
+  localStorage.setItem(wegKey(userId), JSON.stringify(liste.slice(-500)));
+}
+
+export function holeZurueck(notif, userId) {
+  localStorage.setItem(wegKey(userId), JSON.stringify(entfernte(userId).filter((x) => x !== signatur(notif))));
+}
+
+/** Offene Tauschanfragen und unbestätigtes „Sehr wichtig“ brauchen erst eine Antwort. */
+export function darfWeg(n, userId) {
+  const offen = n.type === "tausch" || (n.priority ?? n.type) === "sehrwichtig";
+  return !offen || n.confirmedBy.includes(userId);
+}
+
 export function ungelesen(notifications, user, now = new Date()) {
   const gesehen = new Set(gelesene(user.id));
   return (notifications ?? []).filter((n) => {
     if (!istFuerMich(n, user) || isArchived(n, now)) return false;
+    if (darfWeg(n, user.id) && istEntfernt(n, user.id)) return false;
     // „Sehr wichtig“ und Tauschanfragen zählen, bis sie beantwortet sind
     if ((n.priority ?? n.type) === "sehrwichtig" || n.type === "tausch") return !n.confirmedBy.includes(user.id);
     return !gesehen.has(signatur(n));
