@@ -1359,10 +1359,10 @@ async function initApp() {
     const pruefeNeues = async () => {
       try {
         const changed = await refreshPlanData();
-        if (!changed) return;
 
-        // Badge neu laden
+        // Badge neu laden – auch ohne neuen Plan, weil am Freitag neue Infos fällig werden
         await updateNotifBadge(user);
+        if (!changed) return;
 
         // Infos-Screen neu rendern wenn gerade offen
         if (_currentScreen === "infos") {

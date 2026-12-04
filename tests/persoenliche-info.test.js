@@ -2,8 +2,8 @@ import { setPlanData, getNotifications } from "../src/data/api.js";
 
 const plan = {
   monat: 12, jahr: 2026, mitarbeiter: [], wochen: [],
-  infos: [{ id: "wp-k-2026-12-14-user-6", datum: "2026-12-14", erstelltAm: "2026-12-03T10:00:00Z",
-    titel: "Für Julia (KW 51)", text: "Test", zielgruppen: ["user-6"], prioritaet: "normal" }],
+  infos: [{ id: "wp-k-2026-11-30-user-6", datum: "2026-11-30", erstelltAm: "2026-12-03T10:00:00Z",
+    titel: "Für Julia (KW 49)", text: "Test", zielgruppen: ["user-6"], prioritaet: "normal" }],
 };
 
 describe("Persönliche Info aus dem Dienstplan", () => {

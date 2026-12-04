@@ -1,4 +1,4 @@
-import { isArchived, ungelesen, markiereGelesen } from "../src/gelesen.js";
+import { isArchived, ungelesen, markiereGelesen, istSchonFaellig } from "../src/gelesen.js";
 
 const speicher = {};
 globalThis.localStorage = { getItem: (k) => speicher[k] ?? null, setItem: (k, v) => { speicher[k] = String(v); } };
@@ -29,4 +29,14 @@ test("Zählt nur Eigenes und verschwindet nach dem Lesen; geänderter Text zähl
   expect(ungelesen(liste, user, jetzt)).toHaveLength(0);
   liste[2] = { ...liste[2], body: "neu" };
   expect(ungelesen(liste, user, jetzt)).toHaveLength(1);
+});
+
+test("Dienstplan-Infos erscheinen erst ab dem Freitag davor", () => {
+  const kommentar = n("wp-k-2026-12-28-11", "2026-12-28", "user-11");
+  const termin = n("wp-abc", "2026-12-30", "alle");
+  for (const x of [kommentar, termin]) {
+    expect(istSchonFaellig(x, am("2026-12-24"))).toBe(false);
+    expect(istSchonFaellig(x, am("2026-12-25"))).toBe(true);
+  }
+  expect(istSchonFaellig(n("alt-1", "2027-03-01", "alle"), am("2026-12-01"))).toBe(true);
 });

@@ -51,3 +51,16 @@ export function markiereGelesen(notifications, user) {
   for (const n of notifications ?? []) if (istFuerMich(n, user)) alle.add(signatur(n));
   localStorage.setItem(key(user.id), JSON.stringify([...alle].slice(-500)));
 }
+
+/**
+ * Termine und Kommentare aus dem Dienstplan (id „wp-…“) erscheinen erst ab dem
+ * Freitag vor ihrer Woche – auch wenn weit vorausgeplant wird.
+ */
+export function istSchonFaellig(notif, now = new Date()) {
+  if (!String(notif.id).startsWith("wp-") || !notif.datum) return true;
+  const montag = new Date(notif.datum + "T12:00:00");
+  montag.setDate(montag.getDate() - ((montag.getDay() + 6) % 7));
+  const freitagDavor = new Date(montag);
+  freitagDavor.setDate(montag.getDate() - 3);
+  return tag(now) >= tag(freitagDavor);
+}

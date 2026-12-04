@@ -1,4 +1,5 @@
 import { isEncrypted, openStored } from "../crypto.js";
+import { istSchonFaellig } from "../gelesen.js";
 // src/data/api.js
 // API-Adapter — 3 Datenquellen (Priorität):
 //   1. plan-export.json  (wenn von Leitung exportiert)
@@ -723,7 +724,7 @@ export async function getNotifications(userGroup, userRole, userId) {
   const deletedIds = _getDeletedNotifIds();
   if (_planData) {
     const adapted = adaptNotifications(_planData.infos)
-      .filter((n) => !deletedIds.includes(n.id));
+      .filter((n) => !deletedIds.includes(n.id) && istSchonFaellig(n));
     return seeAll ? adapted : adapted.filter(
       (n) => n.targetGroups.includes("alle") || n.targetGroups.includes(userGroup)
         || (userId && n.targetGroups.includes(userId))
