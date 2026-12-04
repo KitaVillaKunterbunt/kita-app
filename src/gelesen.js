@@ -1,0 +1,53 @@
+// src/gelesen.js
+// Welche Mitteilungen sind für diese Person neu? (rote Zahl bei „Infos“)
+// und ab wann gehören sie ins Archiv.
+
+const ARCHIVE_DAYS = 30;
+const key = (userId) => `kita-gelesen-${userId}`;
+
+// Ändert sich der Text (z. B. anderer Kommentar), gilt die Mitteilung wieder als neu
+const signatur = (n) => `${n.id}|${n.title}|${n.body}`;
+
+const tag = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * Termine aus dem Dienstplan (id „wp-…“) bleiben bis zu ihrem Datum aktuell,
+ * Kommentare („wp-k-…“) bis zum Ende ihrer Woche. Alles andere 30 Tage.
+ */
+export function isArchived(notif, now = new Date()) {
+  const id = String(notif.id);
+  if (id.startsWith("wp-") && notif.datum) {
+    const ende = new Date(notif.datum + "T12:00:00");
+    if (id.startsWith("wp-k-")) ende.setDate(ende.getDate() + 6);
+    return tag(now) > tag(ende);
+  }
+  return (now.getTime() - new Date(notif.createdAt).getTime()) / 86400000 > ARCHIVE_DAYS;
+}
+
+/** Nur was an alle, an die eigene Gruppe oder an die Person selbst geht, zählt. */
+export function istFuerMich(n, user) {
+  return n.targetGroups.some((g) => g === "alle" || g === user.group || g === user.id);
+}
+
+function gelesene(userId) {
+  if (typeof localStorage === "undefined") return [];
+  try { return JSON.parse(localStorage.getItem(key(userId)) ?? "[]"); }
+  catch { return []; }
+}
+
+export function ungelesen(notifications, user, now = new Date()) {
+  const gesehen = new Set(gelesene(user.id));
+  return (notifications ?? []).filter((n) => {
+    if (!istFuerMich(n, user) || isArchived(n, now)) return false;
+    // „Sehr wichtig“ und Tauschanfragen zählen, bis sie beantwortet sind
+    if ((n.priority ?? n.type) === "sehrwichtig" || n.type === "tausch") return !n.confirmedBy.includes(user.id);
+    return !gesehen.has(signatur(n));
+  });
+}
+
+export function markiereGelesen(notifications, user) {
+  if (typeof localStorage === "undefined") return;
+  const alle = new Set(gelesene(user.id));
+  for (const n of notifications ?? []) if (istFuerMich(n, user)) alle.add(signatur(n));
+  localStorage.setItem(key(user.id), JSON.stringify([...alle].slice(-500)));
+}

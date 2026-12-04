@@ -34,12 +34,13 @@ export function hasNewPlan(lastExportedIso, currentExportedIso) {
 }
 
 /** Gibt Mitteilungen zurück die seit lastVisitIso neu sind und die Gruppe betreffen */
-export function getNewNotifications(notifications, lastVisitIso, group) {
+export function getNewNotifications(notifications, lastVisitIso, group, userId) {
   if (!notifications?.length) return [];
   const since = lastVisitIso ? new Date(lastVisitIso) : null;
   return notifications.filter((n) => {
     if (since && new Date(n.createdAt) <= since) return false;
-    return n.targetGroups?.includes('alle') || n.targetGroups?.includes(group);
+    return n.targetGroups?.includes('alle') || n.targetGroups?.includes(group)
+      || Boolean(userId && n.targetGroups?.includes(userId));
   });
 }
 
@@ -60,7 +61,7 @@ export function detectNewContent(user, planExportedIso, planMonat, planJahr, not
     });
   }
 
-  const newNotifs = getNewNotifications(notifications ?? [], lastVisitIso, user?.group ?? '');
+  const newNotifs = getNewNotifications(notifications ?? [], lastVisitIso, user?.group ?? '', user?.id);
   if (newNotifs.length > 0) {
     const first = newNotifs[0];
     const preview = first.body ? first.body.slice(0, 80) + (first.body.length > 80 ? '…' : '') : '';

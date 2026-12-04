@@ -64,6 +64,7 @@ import { renderPlan, setOnMonthChange } from "./screens/plan.js";
 import { renderAntrag }        from "./screens/antrag.js";
 import { renderMeineAntraege } from "./screens/meine-antraege.js";
 import { renderInfos }         from "./screens/infos.js";
+import { ungelesen, markiereGelesen } from "./gelesen.js";
 import { renderDashboard }     from "./screens/dashboard.js";
 import { isEncrypted, unlockPlans, forgetKey } from "./crypto.js";
 import { renderTeam }          from "./screens/team.js";
@@ -142,9 +143,7 @@ function showToast(message, type = "", duration = 3000) {
 async function updateNotifBadge(user) {
   try {
     const notifs = await getNotifications(user.group, user.role, user.id);
-    const unread = notifs.filter(
-      (n) => !n.confirmedBy.includes(user.id) && (n.priority ?? n.type) === "sehrwichtig"
-    ).length;
+    const unread = ungelesen(notifs, user).length;
     notifBadge.textContent = unread;
     notifBadge.hidden      = unread === 0;
   } catch {
@@ -269,6 +268,7 @@ async function navigate(screenName) {
         const refreshInfos = async () => {
           const fresh = await getNotifications(user.group, user.role, user.id);
           renderInfos(container, fresh, user, confirmCb, swapCb, deleteCb, deleteAllCb);
+          markiereGelesen(fresh, user);
           updateNotifBadge(user);
         };
 
@@ -297,6 +297,7 @@ async function navigate(screenName) {
         };
 
         renderInfos(container, notifications, user, confirmCb, swapCb, deleteCb, deleteAllCb);
+        if (document.visibilityState === "visible") markiereGelesen(notifications, user);
         updateNotifBadge(user);
         break;
       }
@@ -1325,7 +1326,6 @@ async function initApp() {
 
     // Auf neue Inhalte seit letztem Besuch prüfen (nach dem Rendern)
     try {
-      const lastVisit     = getLastVisit();
       const lastPlanExp   = getLastPlanExported();
       const notifications = await getNotifications(user.group, user.role, user.id);
 
@@ -1334,8 +1334,8 @@ async function initApp() {
         planExportedIso,
         planMonth,
         planYear,
-        notifications,
-        lastVisit,
+        ungelesen(notifications, user),
+        null,
         lastPlanExp,
       );
 
@@ -1356,7 +1356,7 @@ async function initApp() {
     }
 
     // Auto-Refresh: alle 5 Minuten Plan neu laden und bei Änderung Mitteilungen aktualisieren
-    setInterval(async () => {
+    const pruefeNeues = async () => {
       try {
         const changed = await refreshPlanData();
         if (!changed) return;
@@ -1373,7 +1373,7 @@ async function initApp() {
         // Banner: neue Mitteilungen ankündigen
         const notifications = await getNotifications(user.group, user.role, user.id);
         const lastPlanExp   = getPlanExportTimestamp();
-        const newItems = detectNewContent(user, lastPlanExp, planMonth, planYear, notifications, getLastVisit(), lastPlanExp);
+        const newItems = detectNewContent(user, lastPlanExp, planMonth, planYear, ungelesen(notifications, user), null, lastPlanExp);
         for (const item of newItems) {
           setTimeout(() => showInAppBanner(item.title, item.body, item.hash), 300);
           if (item.type === "plan" || item.priority === "sehrwichtig") {
@@ -1384,7 +1384,11 @@ async function initApp() {
       } catch {
         // Polling-Fehler sind nicht kritisch
       }
-    }, 5 * 60 * 1000);
+    };
+    setInterval(pruefeNeues, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") pruefeNeues();
+    });
 
   } catch (err) {
     console.error("[Kita-App] Init-Fehler:", err);

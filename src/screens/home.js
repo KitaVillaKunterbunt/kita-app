@@ -1,6 +1,7 @@
 // src/screens/home.js
 // Screen 1: Home — Dashboard mit Heute-Karte und Kachel-Grid
 
+import { ungelesen } from "../gelesen.js";
 import { escapeHTML, shiftTypeLabel } from "../utils.js";
 
 // ── Modul-State ───────────────────────────────────────────────
@@ -138,9 +139,7 @@ function weekCardHTML(shifts) {
 function _render() {
   if (!_container) return;
 
-  const unreadCount  = (_notifications ?? []).filter(
-    (n) => !n.confirmedBy.includes(_user.id)
-  ).length;
+  const unreadCount  = ungelesen(_notifications, _user).length;
   const isLeader = isLeadership(_user);
 
   // Kachel-Definitionen — nur, was nicht schon in der unteren Leiste liegt

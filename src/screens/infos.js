@@ -2,10 +2,9 @@
 // Screen 5: Infos — Prioritäten (normal/wichtig/sehrwichtig), Archiv, Tauschanfragen
 
 import { escapeHTML } from "../utils.js";
+import { isArchived, ungelesen } from "../gelesen.js";
 
 // Schwellwert in Tagen ab dem eine Info ins Archiv wandert
-const ARCHIVE_DAYS = 30;
-
 const FILTERS = {
   aktuell:     "Aktuell",
   gruppe:      "Meine Gruppe",
@@ -15,11 +14,6 @@ const FILTERS = {
 function formatDate(isoStr) {
   const d = new Date(isoStr);
   return d.toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" });
-}
-
-function isArchived(notif) {
-  const ageDays = (Date.now() - new Date(notif.createdAt).getTime()) / 86400000;
-  return ageDays > ARCHIVE_DAYS;
 }
 
 function isLeitungUser(user) {
@@ -84,12 +78,11 @@ function swapCardHTML(notif, userId, onSwapRespond) {
     </div>`;
 }
 
-function notifCardHTML(notif, userId, showDeleteBtn) {
+function notifCardHTML(notif, userId, showDeleteBtn, isNeu) {
   const priority    = notif.priority ?? (notif.type === "wichtig" ? "wichtig" : "normal");
   const isSehrWichtig = priority === "sehrwichtig";
   const isWichtig     = priority === "wichtig";
   const isConfirmed   = notif.confirmedBy.includes(userId);
-  const isUnread      = !isConfirmed && (isSehrWichtig || !isConfirmed);
   const archived      = isArchived(notif);
 
   let actionHTML = "";
@@ -123,7 +116,7 @@ function notifCardHTML(notif, userId, showDeleteBtn) {
     <div class="notif-card
       ${isSehrWichtig ? "notif-card--sehrwichtig" : ""}
       ${isWichtig && !isSehrWichtig ? "notif-card--wichtig" : ""}
-      ${isUnread && !archived ? "notif-card--unread" : ""}
+      ${isNeu && !archived ? "notif-card--unread" : ""}
       ${archived ? "notif-card--archived" : ""}"
          data-notif-id="${escapeHTML(notif.id)}">
       <div class="notif-header">
@@ -185,6 +178,8 @@ function applyFilter(notifications, filter, user) {
  */
 export function renderInfos(container, notifications, user, onConfirm, onSwapRespond, onDelete, onDeleteAll) {
   let activeFilter = "aktuell";
+  // Beim Öffnen merken, was neu ist (danach wird alles als gelesen gespeichert)
+  const neu = new Set(ungelesen(notifications, user).map((n) => n.id));
   const isLeitung = isLeitungUser(user);
 
   // Tauschanfragen (immer im aktuell-Tab oben)
@@ -229,7 +224,7 @@ export function renderInfos(container, notifications, user, onConfirm, onSwapRes
 
     const listHTML = filtered.length > 0 || swapsHTML
       ? swapsHTML + filtered.map((n) =>
-          n.type === "tausch" ? "" : notifCardHTML(n, user.id, showDeleteBtn)
+          n.type === "tausch" ? "" : notifCardHTML(n, user.id, showDeleteBtn, neu.has(n.id))
         ).join("")
       : `<div class="empty-state">
            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
