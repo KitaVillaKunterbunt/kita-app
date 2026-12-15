@@ -85,7 +85,8 @@ const screens = {
   antraege:  document.getElementById("screen-antraege"),
   infos:     document.getElementById("screen-infos"),
   dashboard: document.getElementById("screen-dashboard"),
-  brett:     document.getElementById("screen-brett"),
+  // Schwarzes Brett ausgeblendet: Aushänge lagen nur auf dem eigenen Handy. Zeile wieder einfügen = wieder an:
+  // brett:  document.getElementById("screen-brett"),
   team:      document.getElementById("screen-team"),
 };
 

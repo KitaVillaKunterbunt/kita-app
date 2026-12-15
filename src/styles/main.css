@@ -3598,3 +3598,21 @@ button.card:active {
 
 /* Zahnrad scrollt mit, damit es keine Uhrzeiten verdeckt */
 .settings-btn { position: absolute; }
+
+/* „Diese Woche“ auf der Startseite groß und gut lesbar */
+.home-week-card { padding: 16px var(--sp-md) 14px; }
+.home-week-card__title { font-size: 13px; margin-bottom: 10px; }
+.home-week-row { min-height: 50px; padding: 8px; }
+.home-week-row + .home-week-row { margin-top: 2px; }
+.home-week-row__day { width: 34px; font-size: 17px; }
+.home-week-row__date { width: 54px; font-size: 15px; }
+.home-week-row__time { font-size: 18px; font-weight: 600; white-space: nowrap; }
+.home-week-row__time--free { font-weight: 400; }
+.home-week-badge { font-size: 12px; padding: 4px 9px; }
+@media (max-width: 374px) {
+  .home-week-row { padding: 8px 4px; }
+  .home-week-row__day { width: 28px; font-size: 15px; }
+  .home-week-row__date { width: 46px; font-size: 13px; }
+  .home-week-row__time { font-size: 15px; }
+  .home-week-badge { font-size: 10px; padding: 3px 6px; }
+}

@@ -159,13 +159,6 @@ function _render() {
               <line x1="9" y1="15" x2="15" y2="15"/>
             </svg>`,
     },
-    {
-      id:     "brett",
-      label:  "Schwarzes Brett",
-      screen: "brett",
-      color:  "brett",
-      svg: `<span style="font-size:22px;line-height:1" aria-hidden="true">📋</span>`,
-    },
     ...(isLeader ? [{
       id:     "dashboard",
       label:  "Dashboard",
