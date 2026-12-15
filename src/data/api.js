@@ -244,6 +244,12 @@ export function getPlanExportTimestamp() {
   return months.map((p) => p.exportiert ?? "").sort().at(-1) || null;
 }
 
+/** Monat des zuletzt veröffentlichten Plans. */
+export function getNewestPlanMonth() {
+  const p = Object.values(_planMonths).sort((a, b) => String(a.exportiert ?? "").localeCompare(String(b.exportiert ?? ""))).at(-1);
+  return p ? { monat: p.monat, jahr: p.jahr } : null;
+}
+
 /** Hilfsfunktion: Liste der zu prüfenden Quelldateien für Refresh. */
 function _refreshSources() {
   const sources = new Set(["plan-export.json", "plan-export-public.json"]);

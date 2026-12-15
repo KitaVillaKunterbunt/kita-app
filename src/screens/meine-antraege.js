@@ -166,9 +166,10 @@ function matchesFilter(req, filter) {
  * @param {Array} requests
  * @param {function} onWithdraw  async (requestId) => void
  * @param {string} userId
+ * @param {string} [startFilter]  Reiter, der zuerst offen ist
  */
-export function renderMeineAntraege(container, requests, onWithdraw, userId) {
-  let activeFilter = "alle";
+export function renderMeineAntraege(container, requests, onWithdraw, userId, startFilter) {
+  let activeFilter = startFilter in FILTER_LABELS ? startFilter : "alle";
 
   const imArchiv = (req) => istErledigt(req) && archivierteAntraege(userId).includes(req.id);
   const imReiter = (req, filter) =>
@@ -177,6 +178,7 @@ export function renderMeineAntraege(container, requests, onWithdraw, userId) {
   const countForFilter = (filter) => requests.filter((r) => imReiter(r, filter)).length;
 
   function render() {
+    container.dataset.filter = activeFilter;
     const sorted   = [...requests].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const filtered = sorted.filter((r) => imReiter(r, activeFilter));
 

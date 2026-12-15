@@ -3595,3 +3595,6 @@ button.card:active {
 
 /* Abwesend ohne Grund */
 .day-time--abwesend { background: var(--c-border); color: var(--c-text-secondary); }
+
+/* Zahnrad scrollt mit, damit es keine Uhrzeiten verdeckt */
+.settings-btn { position: absolute; }

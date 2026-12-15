@@ -118,15 +118,19 @@ function pendingCard(req, mitarbeiter, onDecide) {
     </div>`;
 }
 
-export function renderDashboard(container, user, allRequests, mitarbeiter, notifications, onApprove, onReject) {
+export function renderDashboard(container, user, allRequests, mitarbeiter, notifications, onApprove, onReject, extra = {}) {
   const pending       = getPendingRequests(allRequests);
-  const vacationers   = getTodayVacationers(allRequests, mitarbeiter);
+  const vacationers   = extra.imUrlaub ?? getTodayVacationers(allRequests, mitarbeiter);
   const todayEvents   = getTodayEvents(mitarbeiter);
   const unreadNotifs  = notifications.filter(
     (n) => !n.confirmedBy.includes(user.id)
   );
 
-  const pendingSection = pending.length === 0
+  const anzahlUngelesen = extra.ungelesen ?? unreadNotifs.length;
+
+  const pendingSection = extra.antraegeImTool && pending.length === 0
+    ? `<p class="dashboard-card__empty">Anträge bearbeitest du im Leitungstool am Computer.</p>`
+    : pending.length === 0
     ? `<p class="dashboard-card__empty">Keine offenen Anträge ✓</p>`
     : pending.map((r) => pendingCard(r, mitarbeiter, null)).join("");
 
@@ -140,9 +144,9 @@ export function renderDashboard(container, user, allRequests, mitarbeiter, notif
         `<div class="dashboard-card__event"><strong>${escapeHTML(e.name)}</strong> — ${escapeHTML(e.label)}</div>`
       ).join("");
 
-  const notifSection = unreadNotifs.length === 0
+  const notifSection = anzahlUngelesen === 0
     ? `<p class="dashboard-card__empty">Keine ungelesenen Mitteilungen</p>`
-    : `<p class="dashboard-card__notif-count">${unreadNotifs.length} ungelesene Mitteilung${unreadNotifs.length !== 1 ? "en" : ""}</p>`;
+    : `<p class="dashboard-card__notif-count">${anzahlUngelesen} ungelesene Mitteilung${anzahlUngelesen !== 1 ? "en" : ""}</p>`;
 
   container.innerHTML = `
     <div class="dashboard">

@@ -35,6 +35,7 @@ import {
   getDebugInfo,
   refreshPlanData,
   getPlanExportTimestamp,
+  getNewestPlanMonth,
   getAvailableMonths,
   getAllUserShifts,
   getAllShifts,
@@ -255,12 +256,12 @@ async function navigate(screenName, { filter } = {}) {
           if (result.success) {
             showToast("Antrag wurde zurückgezogen.", "success");
             const fresh = await getRequests(user.id);
-            renderMeineAntraege(container, fresh, withdrawCb, user.id);
+            renderMeineAntraege(container, fresh, withdrawCb, user.id, container.dataset.filter);
           } else {
             showToast("Dieser Antrag kann nicht mehr zurückgezogen werden.", "error");
           }
         };
-        renderMeineAntraege(container, requests, withdrawCb, user.id);
+        renderMeineAntraege(container, requests, withdrawCb, user.id, filter);
         break;
       }
 
@@ -329,13 +330,21 @@ async function navigate(screenName, { filter } = {}) {
           getNotifications(user.group, user.role, user.id),
         ]);
 
+        const heute = new Date();
+        const heuteIso = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, "0")}-${String(heute.getDate()).padStart(2, "0")}`;
+        const extra = {
+          imUrlaub: (await getAllShifts()).filter((s) => s.date === heuteIso && s.type === "urlaub").map((s) => getUserDisplayName(s.userId)),
+          antraegeImTool: postAktiv(),
+          ungelesen: ungelesen(notifications, user).length,
+        };
+
         const refreshDashboard = async () => {
           const [fresh, freshMit, freshNotifs] = await Promise.all([
             getAllRequests(),
             getMitarbeiter(),
             getNotifications(user.group, user.role, user.id),
           ]);
-          renderDashboard(container, user, fresh, freshMit, freshNotifs, onApprove, onReject);
+          renderDashboard(container, user, fresh, freshMit, freshNotifs, onApprove, onReject, extra);
         };
 
         const onApprove = (requestId) => showDecisionModal(requestId, "genehmigen", async (note) => {
@@ -350,7 +359,7 @@ async function navigate(screenName, { filter } = {}) {
           await refreshDashboard();
         });
 
-        renderDashboard(container, user, allRequests, mitarbeiter, notifications, onApprove, onReject);
+        renderDashboard(container, user, allRequests, mitarbeiter, notifications, onApprove, onReject, extra);
         break;
       }
 
@@ -364,7 +373,7 @@ async function navigate(screenName, { filter } = {}) {
 
         const addCb = async (entryData) => {
           addBrettEntry(entryData);
-          showToast("Aushang hinzugefügt.", "success");
+          showToast("Nur auf diesem Handy gespeichert. Die Kolleginnen sehen den Aushang nicht.", "error", 6000);
           await refreshBrett();
         };
 
@@ -430,6 +439,8 @@ document.getElementById("bottom-nav").addEventListener("click", (e) => {
   if (window.location.hash === `#${screen}`) {
     // Bereits aktiv: Re-render erzwingen
     _currentScreen = null;
+    navigate(screen); // gleicher Hash löst kein hashchange aus
+    return;
   }
   window.location.hash = screen;
 });
@@ -1053,6 +1064,7 @@ function showSettings(user) {
   });
 
   overlay.querySelector("#settings-logout").addEventListener("click", () => {
+    overlay.remove(); // sonst verdeckt das Fenster die Rückfrage
     const confirmOverlay = document.createElement("div");
     confirmOverlay.className = "decision-modal-overlay";
     confirmOverlay.innerHTML = `
@@ -1074,7 +1086,8 @@ function showSettings(user) {
     confirmOverlay.querySelector(".decision-modal__confirm").addEventListener("click", () => {
       localStorage.removeItem("kita-user-id");
       forgetKey();
-      overlay.remove();
+      // entschlüsselte Anträge nicht auf dem Handy zurücklassen
+      Object.keys(localStorage).filter((k) => k.startsWith("kita-post-")).forEach((k) => localStorage.removeItem(k));
       location.reload();
     });
   });
@@ -1275,6 +1288,11 @@ async function initApp() {
       // pins.json nicht verfügbar — Fallback auf mitarbeiter aus plan-export.json
     }
 
+    // Ohne Netz keine Beispieldaten zeigen (und die Anmeldung behalten). Demo nur bei der Entwicklung.
+    if (!hasPlanData() && window.location.hostname !== "localhost") {
+      throw Object.assign(new Error("Kein Plan ladbar"), { keinNetz: true });
+    }
+
     // planMonth/planYear auf nächsten verfügbaren Monat setzen
     const _nearest = _nearestAvailableMonth(getAvailableMonths(), new Date());
     if (_nearest) { planMonth = _nearest.monat; planYear = _nearest.jahr; }
@@ -1351,9 +1369,9 @@ async function initApp() {
 
       const newItems = detectNewContent(
         user,
-        planExportedIso,
-        planMonth,
-        planYear,
+        getPlanExportTimestamp(),
+        getNewestPlanMonth()?.monat,
+        getNewestPlanMonth()?.jahr,
         ungelesen(notifications, user),
         null,
         lastPlanExp,
@@ -1369,17 +1387,35 @@ async function initApp() {
       }
 
       // Stand für nächsten Besuch speichern
-      setLastPlanExported(planExportedIso);
+      setLastPlanExported(getPlanExportTimestamp());
       setLastVisit();
     } catch {
       // Benachrichtigungs-Prüfung ist nicht kritisch
     }
 
     // Auto-Refresh: alle 5 Minuten Plan neu laden und bei Änderung Mitteilungen aktualisieren
+    let angezeigterTag = new Date().toDateString();
+    const neuZeichnen = async (screen) => {
+      const y = window.scrollY;
+      _currentScreen = null;
+      await navigate(screen, { filter: screens[screen].dataset.filter });
+      window.scrollTo({ top: y, behavior: "instant" });
+    };
     const pruefeNeues = async () => {
       try {
+        // App blieb über Nacht offen: „Heute“ gehört jetzt zu einem anderen Tag
+        const neuerTag = new Date().toDateString() !== angezeigterTag;
+        angezeigterTag = new Date().toDateString();
+        if (neuerTag && _currentScreen !== "plan") {
+          const m = _nearestAvailableMonth(getAvailableMonths(), new Date());
+          if (m) { planMonth = m.monat; planYear = m.jahr; }
+        }
         const neuePost = await holePost().catch(() => false);
-        const changed = (await refreshPlanData()) || neuePost;
+        const neuerPlan = await refreshPlanData();
+        const changed = neuerPlan || neuePost;
+        // Nur reine Ansichten neu zeichnen, nie ein angefangenes Formular
+        if ((neuerPlan || neuerTag) && ["home", "plan", "team"].includes(_currentScreen)) await neuZeichnen(_currentScreen);
+        else if (neuePost && _currentScreen === "antraege") await neuZeichnen("antraege");
 
         // Badge neu laden – auch ohne neuen Plan, weil am Freitag neue Infos fällig werden
         await updateNotifBadge(user);
@@ -1387,14 +1423,13 @@ async function initApp() {
 
         // Infos-Screen neu rendern wenn gerade offen
         if (_currentScreen === "infos") {
-          _currentScreen = null;
-          await navigate("infos", { filter: screens.infos.dataset.filter });
+          await neuZeichnen("infos");
         }
 
         // Banner: neue Mitteilungen ankündigen
         const notifications = await getNotifications(user.group, user.role, user.id);
         const lastPlanExp   = getPlanExportTimestamp();
-        const newItems = detectNewContent(user, lastPlanExp, planMonth, planYear, ungelesen(notifications, user), null, lastPlanExp);
+        const newItems = detectNewContent(user, lastPlanExp, getNewestPlanMonth()?.monat, getNewestPlanMonth()?.jahr, ungelesen(notifications, user), null, getLastPlanExported());
         for (const item of newItems) {
           setTimeout(() => showInAppBanner(item.title, item.body, item.hash), 300);
           if (item.type === "plan" || item.priority === "sehrwichtig") {
@@ -1413,9 +1448,11 @@ async function initApp() {
 
   } catch (err) {
     console.error("[Kita-App] Init-Fehler:", err);
+    loadingOverlay.classList.remove("hidden");
+    if (err.keinNetz) window.addEventListener("online", () => location.reload(), { once: true });
     loadingOverlay.innerHTML = `
       <p style="color:var(--c-danger);text-align:center;padding:24px;">
-        Fehler beim Laden der App.<br>
+        ${err.keinNetz ? "Keine Verbindung. Bitte prüfe dein Internet." : "Fehler beim Laden der App."}<br>
         <button onclick="location.reload()"
                 style="margin-top:12px;padding:10px 20px;background:var(--c-primary);
                        color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">

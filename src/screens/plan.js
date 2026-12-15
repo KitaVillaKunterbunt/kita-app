@@ -202,7 +202,7 @@ function renderDayDetail(container, date, shift, notifsForDate, eventsForDate, v
     const mainLine = shift.startTime
       ? `${shift.startTime} – ${shift.endTime ?? ""}`
       : (TYPE_LABEL[shift.type] || shift.type);
-    const meta = [shift.group, shift.room, shift.note].filter(Boolean).join(" · ");
+    const meta = [shift.group, shift.room, shift.note].filter(Boolean).map(escapeHTML).join(" · ");
     detailContent = `
       <p class="day-detail__main">${mainLine}${dienstBadge ? ` ${dienstBadge}` : ""}</p>
       ${meta ? `<p class="day-detail__meta">${meta}</p>` : ""}`;
