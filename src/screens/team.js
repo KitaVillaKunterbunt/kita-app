@@ -32,7 +32,7 @@ export function visibleGroups(user, mitarbeiter, seesAll) {
 /** Anzeigetext. Abwesenheitsgründe (Urlaub, krank) werden bewusst nicht genannt. */
 export function timeText(shift) {
   if (!shift) return "kein Eintrag";
-  if (shift.type === "urlaub" || shift.type === "krank") return "abwesend";
+  if (shift.type === "urlaub" || shift.type === "krank" || shift.type === "abwesend") return "abwesend";
   if (shift.type === "frei") return "frei";
   if (shift.startTime && shift.endTime) return `${shift.startTime} – ${shift.endTime}`;
   return "kein Eintrag";

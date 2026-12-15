@@ -3589,3 +3589,9 @@ button.card:active {
 .settings-btn { right: max(14px, calc(50% - 201px)); }
 .settings-overlay { align-items: flex-end; justify-content: center; padding: 0; }
 .settings-panel { width: 100%; max-width: 430px; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); max-height: 90dvh; overflow-y: auto; }
+
+/* Meine Anträge: alle Reiter sichtbar, auch „Archiv“ */
+.filter-tabs--umbruch { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+
+/* Abwesend ohne Grund */
+.day-time--abwesend { background: var(--c-border); color: var(--c-text-secondary); }

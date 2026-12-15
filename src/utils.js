@@ -19,6 +19,7 @@ export function shiftTypeLabel(shift, isFriday = false) {
   if (!shift) return "";
   if (shift.type === "urlaub") return "Urlaub";
   if (shift.type === "krank")  return "Krank";
+  if (shift.type === "abwesend") return "Abwesend"; // Grund wird nicht veröffentlicht
   if (shift.type === "frei")   return "Frei";
   if (shift.startTime && (shift.startTime === "07:00" || shift.startTime === "07:15")) return "Frühdienst";
   const spaetThreshold = isFriday ? "16:30" : "17:00";
@@ -28,11 +29,11 @@ export function shiftTypeLabel(shift, isFriday = false) {
 
 /**
  * Farbklasse eines Dienstes — nach denselben Regeln wie shiftTypeLabel().
- * @returns {"urlaub"|"krank"|"frei"|"frueh"|"spaet"|"dienst"}
+ * @returns {"urlaub"|"krank"|"abwesend"|"frei"|"frueh"|"spaet"|"dienst"}
  */
 export function shiftKind(shift, isFriday = false) {
   if (!shift) return "frei";
-  if (["urlaub", "krank", "frei"].includes(shift.type)) return shift.type;
+  if (["urlaub", "krank", "abwesend", "frei"].includes(shift.type)) return shift.type;
   const label = shiftTypeLabel(shift, isFriday);
   return label === "Frühdienst" ? "frueh" : label === "Spätdienst" ? "spaet" : "dienst";
 }

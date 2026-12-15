@@ -166,7 +166,7 @@ let _currentScreen = null;
  * Lädt die Daten für den Ziel-Screen und rendert ihn.
  * @param {string} screenName  "home" | "plan" | "antrag" | "antraege" | "infos"
  */
-async function navigate(screenName) {
+async function navigate(screenName, { filter } = {}) {
   const user = getUser();
   if (!user) return;
 
@@ -255,12 +255,12 @@ async function navigate(screenName) {
           if (result.success) {
             showToast("Antrag wurde zurückgezogen.", "success");
             const fresh = await getRequests(user.id);
-            renderMeineAntraege(container, fresh, withdrawCb);
+            renderMeineAntraege(container, fresh, withdrawCb, user.id);
           } else {
             showToast("Dieser Antrag kann nicht mehr zurückgezogen werden.", "error");
           }
         };
-        renderMeineAntraege(container, requests, withdrawCb);
+        renderMeineAntraege(container, requests, withdrawCb, user.id);
         break;
       }
 
@@ -276,7 +276,7 @@ async function navigate(screenName) {
 
         const refreshInfos = async () => {
           const fresh = await getNotifications(user.group, user.role, user.id);
-          renderInfos(container, fresh, user, confirmCb, swapCb, deleteCb, deleteAllCb);
+          renderInfos(container, fresh, user, confirmCb, swapCb, deleteCb, deleteAllCb, container.dataset.filter);
           markiereGelesen(fresh, user);
           updateNotifBadge(user);
         };
@@ -312,7 +312,7 @@ async function navigate(screenName) {
           await refreshInfos();
         };
 
-        renderInfos(container, notifications, user, confirmCb, swapCb, deleteCb, deleteAllCb);
+        renderInfos(container, notifications, user, confirmCb, swapCb, deleteCb, deleteAllCb, filter);
         if (document.visibilityState === "visible") markiereGelesen(notifications, user);
         updateNotifBadge(user);
         break;
@@ -1388,7 +1388,7 @@ async function initApp() {
         // Infos-Screen neu rendern wenn gerade offen
         if (_currentScreen === "infos") {
           _currentScreen = null;
-          await navigate("infos");
+          await navigate("infos", { filter: screens.infos.dataset.filter });
         }
 
         // Banner: neue Mitteilungen ankündigen

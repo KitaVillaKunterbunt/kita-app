@@ -64,6 +64,7 @@ function todayCardHTML(shifts) {
   let sub = "";
   if (shift && shift.type === "urlaub") main = "Urlaub";
   else if (shift && shift.type === "krank") main = "Krank";
+  else if (shift && shift.type === "abwesend") main = "Abwesend";
   else if (shift && shift.type !== "frei" && shift.startTime) {
     main = `${shift.startTime} – ${shift.endTime ?? ""}`;
     sub = shiftTypeLabel(shift, now.getDay() === 5);
@@ -107,6 +108,8 @@ function weekCardHTML(shifts) {
       } else if (shift.type === "krank") {
         timeText = "Krank";
         badgeHTML = `<span class="home-week-badge home-week-badge--krank">Krank</span>`;
+      } else if (shift.type === "abwesend") {
+        timeText = "Abwesend";
       } else if (shift.startTime) {
         timeText = `${shift.startTime}–${shift.endTime ?? ""}`;
         const label = shiftTypeLabel(shift, d.getDay() === 5);

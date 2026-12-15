@@ -55,6 +55,20 @@ export function holeZurueck(notif, userId) {
   localStorage.setItem(wegKey(userId), JSON.stringify(entfernte(userId).filter((x) => x !== signatur(notif))));
 }
 
+// Anträge, die jemand selbst ins Archiv gelegt hat (nur auf diesem Handy)
+const archivKey = (userId) => `kita-antrag-archiv-${userId}`;
+
+export function archivierteAntraege(userId) {
+  if (typeof localStorage === "undefined") return [];
+  try { return JSON.parse(localStorage.getItem(archivKey(userId)) ?? "[]"); }
+  catch { return []; }
+}
+
+export function antragArchivieren(id, userId, ja = true) {
+  const liste = archivierteAntraege(userId).filter((x) => x !== id);
+  localStorage.setItem(archivKey(userId), JSON.stringify(ja ? liste.concat(id).slice(-500) : liste));
+}
+
 /** Offene Tauschanfragen und unbestätigtes „Sehr wichtig“ brauchen erst eine Antwort. */
 export function darfWeg(n, userId) {
   const offen = n.type === "tausch" || (n.priority ?? n.type) === "sehrwichtig";

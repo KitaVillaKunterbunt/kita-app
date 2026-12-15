@@ -28,6 +28,7 @@ const TYPE_LABEL = {
   frei:   "Frei",
   urlaub: "Urlaub",
   krank:  "Krank",
+  abwesend: "Abwesend",
 };
 
 /** Gibt YYYY-MM-DD für heute zurück (lokale Zeit, kein UTC-Shift) */
@@ -138,6 +139,7 @@ function buildCalendarCells(year, month, shifts, notifMap, eventsMap, vacationMa
     const timeText = kind === "frei" ? ""
       : kind === "urlaub" ? "Urlaub"
       : kind === "krank" ? "Krank"
+      : kind === "abwesend" ? "Abw."
       : escapeHTML((shift.startTime ?? "").replace(/^0/, ""));
     const timeChip = timeText ? `<span class="day-time day-time--${kind}">${timeText}</span>` : "";
 

@@ -175,9 +175,11 @@ function applyFilter(notifications, filter, user) {
  * @param {function} onSwapRespond    async (notifId, accept:boolean) => void
  * @param {function} [onDelete]       async (notifId) => void  — nur Leitung
  * @param {function} [onDeleteAll]    async (notifIds[]) => void — nur Leitung
+ * @param {string}   [startFilter]    Reiter, der zuerst offen ist
  */
-export function renderInfos(container, notifications, user, onConfirm, onSwapRespond, onDelete, onDeleteAll) {
-  let activeFilter = "aktuell";
+export function renderInfos(container, notifications, user, onConfirm, onSwapRespond, onDelete, onDeleteAll, startFilter) {
+  // Nach dem Löschen usw. im selben Reiter bleiben
+  let activeFilter = startFilter in FILTERS ? startFilter : "aktuell";
   let zuletztWeg = null; // für „Rückgängig“
   // Beim Öffnen merken, was neu ist (danach wird alles als gelesen gespeichert)
   const neu = new Set(ungelesen(notifications, user).map((n) => n.id));
@@ -195,6 +197,7 @@ export function renderInfos(container, notifications, user, onConfirm, onSwapRes
   }
 
   function render() {
+    container.dataset.filter = activeFilter;
     const filtered = applyFilter(notifications, activeFilter, user)
       .filter((n) => !(darfWeg(n, user.id) && istEntfernt(n, user.id)));
     const urgentCount = unconfirmedSehrWichtig();
